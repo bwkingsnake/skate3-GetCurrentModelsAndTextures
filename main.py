@@ -1,79 +1,21 @@
 import sys
 from pathlib import Path
 import shutil
-from rpcs3_handle import rpcs3_mem
 from S3RecipeHandler.Recipe import Recipe
 from S3RecipeHandler.Helpers import Helpers
 import shutil
 
-if getattr(sys, 'frozen', False):
-    BASE_PATH = Path(sys.executable).parent
-else:
-    BASE_PATH = Path(__file__).resolve().parent
+from Dependencies.PythonUtilities.rpcs3Handle import rpcs3_mem
+from Dependencies.PythonUtilities.Item import Item
+from Dependencies.PythonUtilities.PsgLocator import PsgLocator 
+from Dependencies.PythonUtilities.FolderManager import FolderManager
+from Dependencies.PythonUtilities.PsgImageHandler import PsgImageHandler
 
-class Item:
-    def __init__(self, folderName):
-         self.folderName = folderName
-         self.modelName = None
-         self.blurmask = None
-         self.specular = None
-         self.normal = None
-         self.decal = None
-         self.decal2 = None
-         self.environment = None
-         self.diffuse = None
-         self.alpha = None
-    
-    def getTextureChannels(self) -> dict:
-        return {
-            "blurmask" : self.blurmask,
-            "specular" : self.specular,
-            "normal" : self.normal,
-            "decal" : self.decal,
-            "decal2" : self.decal2,
-            "environment" : self.environment,
-            "diffuse" : self.diffuse,
-            "alpha" : self.alpha 
-            }
-    
+def get_base_path():
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parent
 
-class PsgChecker:
-    def __init__(self):
-        self.Textures = Path(BASE_PATH / "Dependencies" / "PSGS" / "Textures") 
-        self.Models = Path(BASE_PATH / "Dependencies" / "PSGS" / "Models") 
-
-    def getModelPath(self, psg : str)-> str: 
-        psgPath = Path(self.Models / psg)
-        if psgPath.exists():
-            return psgPath
-        else:
-            return None
-    
-    def getTexturePath(self, psg : str)-> str:
-        psgPath = Path(self.Textures / psg)
-        if psgPath.exists():
-            return psgPath
-        else:
-            return None
-
-class FileManger:
-    def makeFolder(self, folderPath):
-         
-        if not folderPath.exists():
-            folderPath.mkdir()
-            return folderPath
-        else:
-            print(f"error ({folderPath}) : allready exist")
-        
-    def clearFolder(self, folderPath):
-        if folderPath.exists():
-            shutil.rmtree(folderPath)
-            self.makeFolder(folderPath)
-        else:
-            print(f"({folderPath}) does not exist")
-
-           
-            
 def getAllCurrentItemsAndModels() -> list:
     try:
         rpcs3 = rpcs3_mem()
@@ -81,7 +23,6 @@ def getAllCurrentItemsAndModels() -> list:
         print("RPCS3 was not found please make sure rpcs3 is open or S3RecipeHandler might be out of date")
         exit()
 
-  
     gameRecipe = Recipe(rpcs3.read_recipe_bytes())
     gameRecipe.remove_low_lod_models()
 
@@ -101,45 +42,45 @@ def getAllCurrentItemsAndModels() -> list:
     return items
 
 
-
 def Main():
-    fileManger = FileManger()
-    psgChecker = PsgChecker()
-
+    BASE_PATH = get_base_path()
     outPutPath = Path(BASE_PATH / "Output")
-    items = getAllCurrentItemsAndModels()
-
-    if outPutPath.exists() == False:
-        fileManger.makeFolder(outPutPath)
-
-    fileManger.clearFolder(outPutPath)
+    folderManager = FolderManager()
+    psgLocator = PsgLocator(BASE_PATH)
     
+    
+    
+    if outPutPath.exists() == False:
+        print("making Output folder")
+        folderManager.makeFolder(outPutPath)
+    else:
+        print("clearing Output folder")
+        folderManager.clearFolder(outPutPath)
+
+    items = getAllCurrentItemsAndModels()
 
     for item in items:
 
         textureChannels = item.getTextureChannels()
-        itemFolder = fileManger.makeFolder(Path(outPutPath / item.folderName))
-        
-        modelFolder = fileManger.makeFolder(Path(itemFolder / "model"))
-        modelPath = psgChecker.getModelPath(item.modelName)
-
-        texturesFolder = fileManger.makeFolder(Path(itemFolder / "Textures"))
-
+        itemFolder = folderManager.makeFolder(Path(outPutPath / item.folderName))
+        modelFolder = folderManager.makeFolder(Path(itemFolder / "model"))
+        modelPath = psgLocator.getModelPath(item.modelName)
+        texturesFolder = folderManager.makeFolder(Path(itemFolder / "Textures"))
 
         if modelPath != None:
             shutil.copy(modelPath, Path(modelFolder / item.modelName))
-        
+
         for channel in textureChannels:
             if textureChannels[channel] != None:
-                chanelFolder = fileManger.makeFolder(Path(texturesFolder / channel))
-                TexturePath = psgChecker.getTexturePath(textureChannels[channel])
-                if TexturePath != None:
-                    shutil.copy(TexturePath, chanelFolder)
+                chanelFolder = folderManager.makeFolder(Path(texturesFolder / channel))
+                psgPath = psgLocator.getTexturePath(textureChannels[channel])
+                if psgPath != None:
+                    shutil.copy(psgPath, chanelFolder)
+                    psgImageHandler = PsgImageHandler(BASE_PATH,psgPath)
+                    psgImageHandler.setTransparency(100)
+                    psgImageHandler.saveImage(chanelFolder, "Output.png")
     
     input("output folder created you may now exit the program!!!")
                     
-
-
-        
 if __name__ == "__main__":
     Main()
