@@ -68,7 +68,9 @@ def Main():
         texturesFolder = folderManager.makeFolder(Path(itemFolder / "Textures"))
 
         if modelPath != None:
-            shutil.copy(modelPath, Path(modelFolder / item.modelName))
+            x = (item.modelName).split(".")
+            modelName = x[0] + ".glb"
+            shutil.copy(modelPath, Path(modelFolder / modelName))
 
         for channel in textureChannels:
             if textureChannels[channel] != None:

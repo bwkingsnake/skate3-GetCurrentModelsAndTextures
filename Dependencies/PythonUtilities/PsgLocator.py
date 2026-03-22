@@ -6,7 +6,9 @@ class PsgLocator:
         self.Models = Path(BASE_PATH / "Dependencies" / "PSGS" / "Models") 
 
     def getModelPath(self, psg : str)-> str | None: 
-        psgPath = Path(self.Models / psg)
+        x = psg.split(".")
+        glbPath = x[0] + ".glb"
+        psgPath = Path(self.Models / glbPath)
         if psgPath.exists():
             return psgPath
         else:
